@@ -1,0 +1,43 @@
+name: Terraform Pipeline
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+permissions:
+    id-token: write  # Required for requesting the JWT OIDC token from AWS
+    contents: read    # Required for checking out your repository code
+
+jobs:
+    terraform:
+        name: "Terraform Plan & Apply"
+        runs-on: ubuntu-latest 
+ # Tells Terraform commands to run inside the 'terraform/' subdirectory
+        defaults:
+            run:
+              working-directory: ./terraform 
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v3
+
+            - name: Configure AWS credentials
+              uses: aws-actions/configure-aws-credentials@v2
+              with:
+                role-to-assume: arn:aws:iam::164258753755:role/GitHubActionsTerraformRole
+                aws-region: us-east-1
+            - name: setup terraform
+              uses: hashicorp/setup-terraform@v3
+              with:
+                terraform_version: 1.6.0
+            - name: Terraform Init
+              run: terraform init
+            - name: Terraform Validate
+              run: terraform validate
+            - name: Terraform Plan
+              run: terraform plan -no-color
+
+            - name: Terraform Apply
+              if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+              run: terraform apply -auto-approve
